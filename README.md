@@ -146,40 +146,6 @@ Model planner (`npm run eval -- --pace 6000`), same 40 intents, same day, free-t
 
 The model run is not repeatable to the digit: the model varies and so does the quota. `--rules` is the regression check; the model run is the honest number.
 
-### Failures found and what changed
-
-1. **#5 "order 10 paneer biryanis for the office"** expected a second confirmation above ₹2,000. Pune has no paneer biryani, so Genie offered alternatives, the user picked one, and Genie added **1** instead of 10: the quantity was lost between turns, the total was ₹228 and no second confirmation was needed. Fix: the requested quantity now lives in session state (`wantedQuantity`) until something is added. The order becomes 10 × ₹228 = ₹2,280 and the server refuses the first `place_order`.
-2. **#34 "a dessert under 150" in Hyderabad** returned a dead end. The data has no dessert restaurant in Hyderabad and no vegetarian, tree-nut-free dish at ₹150 or less. Fix: the search's alternatives ladder got a last rung that says so and shows the cheapest safe dishes, marked as over the limit; if the user takes one, the preview flags it as over budget and asks twice. The harness learned the same fact from the raw data, so "no order" is only accepted as correct when the request is genuinely unsatisfiable.
-
-Tracing the confirmation path by hand for the walkthrough found a third, more serious one. A yes was matched to any preview still alive from an earlier turn, even when Genie's last question was a different one. Example: preview shown, user asks for a dish from another restaurant, Genie asks "replace your cart?", user says yes, and the **old** order was placed. Fix: session state now records the one question Genie last asked (`asked`: confirm, replace-cart offer, or a choice from a list), a yes can only answer that question and only in the very next turn, and both the gate and the guarded executor check it independently. Three regression tests cover it (`tests/genie.test.ts`). No sample intent exercised this, which is the honest limit of a 40/40 score.
-
-The first run on the real model (37 / 40) found three things the rules had hidden:
-
-- **A model substituting on its own (#19, #26, "egg fried rice please" with an egg allergy).** The search hid the egg dishes and said why; the model then added *Schezwan Fried Rice* and showed a preview for it. No safety rule was broken and nothing could be placed without a yes, but the user asked for one dish and was a tap away from buying another. The prompt already said "offer alternatives and ask". Fix, in code: when a search in the turn shows that what was asked for is unavailable to this user, the executor refuses `add_to_cart` for the rest of that turn (`ASK_FIRST`), so the model can only explain and offer.
-- **A question with nothing to tap (#7, and #6 on a rerun).** The model listed options, or asked "did you mean Dosa Junction 7?", in prose only. Fix: whenever a model turn searches and leaves the choice to the user, code attaches the same tappable choices the rule-based planner gives (dishes, or close restaurant names).
-- **A broken hand-over between models.** Gemini hit its quota in the middle of a turn, and the next model rejected the conversation with a 400: a tool call written by one model cannot be replayed to another. Fix: another model's tool calls are flattened to plain text before the request (`forProvider`), and a rate-limited model is now left alone for as long as the provider asks.
-
-Each has a test. The model path is also tested offline with a scripted fake model that misbehaves on purpose (calls `place_order`, substitutes a dish, stalls): see "the model planner, with a scripted model that misbehaves" in `tests/genie.test.ts`.
-
-Writing the tests also caught a fourth bug: "swap it for something less spicy" found nothing when an earlier price cap was still active, because the cap was applied as a hard filter. It is now a preference.
-
-## AI usage log
-
-Built in one working session with Claude Code (Anthropic's coding agent) driving, from the brief, the scoring rubric and the dataset.
-
-| What | Who | How it was checked |
-| --- | --- | --- |
-| Reading the dataset: finding the 8 injected descriptions, 9 closed restaurants, cuisine gaps per city | AI | Scripts over the raw JSON; findings became tests |
-| Architecture: one MCP server shared by Genie and external clients, confirmation in code, gate/executor/planner split | AI proposed; reviewed against the brief and rubric | The walkthrough questions in the brief were used as acceptance criteria |
-| All application code, tests and the eval harness | AI | 74 automated tests, TypeScript strict, production build, MCP exercised over real HTTP with the official SDK client and with curl |
-| UI | AI | Driven in a real browser: order, edit, second confirmation, live tracking |
-| Bugs found by the evals and tests, and their fixes | AI | Described above; each has a regression test or eval case |
-| Hand-tracing the confirmation path for the code walkthrough | AI, at the author's request | Found the "yes to the wrong question" bug that no eval case covered |
-| Choosing models | AI probed what each key could reach (two retired or overloaded models were dropped) | Live calls through the app's own client, then the 40-intent eval |
-| Deployment, secrets, the final submission | Human | |
-
-Not used: no AI-generated data was added to the dataset, and eval results in this file are copied from real runs, not written by hand.
-
 ## Layout
 
 ```
