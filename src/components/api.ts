@@ -89,3 +89,15 @@ export const bus = {
 };
 
 export const STATUS_LABEL: Record<string, string> = { PLACED: "Placed", ACCEPTED: "Accepted", PREPARING: "Preparing", OUT_FOR_DELIVERY: "Out for delivery", DELIVERED: "Delivered", CANCELLED: "Cancelled" };
+
+/** Ready-to-paste client configurations for the MCP endpoint. Shown on the landing page and in Settings. */
+export function mcpSnippets(origin: string, token: string): Array<{ key: string; label: string; title: string; code: string }> {
+  const url = `${origin}/mcp`;
+  const bearer = `Authorization: Bearer ${token}`;
+  return [
+    { key: "cursor", label: "Cursor / VS Code", title: "mcp.json", code: JSON.stringify({ mcpServers: { twiggy: { url, headers: { Authorization: `Bearer ${token}` } } } }, null, 2) },
+    { key: "claude", label: "Claude Desktop", title: "claude_desktop_config.json, through mcp-remote", code: JSON.stringify({ mcpServers: { twiggy: { command: "npx", args: ["-y", "mcp-remote", url, "--header", bearer] } } }, null, 2) },
+    { key: "inspector", label: "MCP Inspector", title: "Terminal", code: `npx @modelcontextprotocol/inspector\n# Transport: Streamable HTTP   URL: ${url}\n# Header:  ${bearer}` },
+    { key: "curl", label: "Test token", title: "A fresh test user with any profile, no login needed", code: `curl -s -X POST ${origin}/api/eval/token \\\n  -H 'content-type: application/json' \\\n  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'` },
+  ];
+}

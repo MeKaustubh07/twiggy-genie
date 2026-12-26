@@ -1,7 +1,10 @@
 "use client";
 
+import { ArrowUp, Languages, MessageSquarePlus, Mic, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, bus, chatStream, rupees, type CartView, type GenieEvent, type OrderView, type TraceEntry, type UiMessage } from "./api";
+import { api, bus, chatStream, type CartView, type GenieEvent, type OrderView, type UiMessage } from "./api";
+import { Receipt, Rich, Thinking, Trace } from "./chat/Message";
+import { Logo } from "./ui";
 
 interface SessionInfo {
   session_id: string | null;
@@ -15,51 +18,6 @@ interface Props {
   onOrder: (order: OrderView) => void;
   onGuard: () => void;
   onPlanner: (planner: string) => void;
-}
-
-/** Renders **bold** and line breaks. Everything else is shown as plain text, so nothing in a reply can inject markup. */
-function Rich({ text }: { text: string }) {
-  return (
-    <>
-      {text.split("\n").map((line, i) => (
-        <span key={i} className="block min-h-[0.6em]">
-          {line.split(/(\*\*[^*]+\*\*)/g).map((part, j) => (part.startsWith("**") && part.endsWith("**") ? <strong key={j}>{part.slice(2, -2)}</strong> : <span key={j}>{part}</span>))}
-        </span>
-      ))}
-    </>
-  );
-}
-
-function Trace({ trace, live }: { trace: TraceEntry[]; live: boolean }) {
-  const [open, setOpen] = useState(live);
-  useEffect(() => setOpen(live), [live]);
-  if (trace.length === 0) return null;
-  const blocked = trace.filter((t) => t.ok === false).length;
-  return (
-    <div className="mb-2 rounded-xl border border-line bg-paper/70 text-xs">
-      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-mute hover:text-ink">
-        <span className="font-mono">{open ? "▾" : "▸"}</span>
-        <span>
-          {trace.length} tool call{trace.length === 1 ? "" : "s"} over MCP{blocked ? ` · ${blocked} refused by the server` : ""}
-        </span>
-      </button>
-      {open && (
-        <ol className="border-t border-line px-3 py-2 space-y-1.5">
-          {trace.map((t) => (
-            <li key={t.id} className="rise">
-              <div className="flex items-baseline gap-2">
-                <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${t.ok === undefined ? "bg-saffron blink" : t.ok ? "bg-leaf" : "bg-chilli"}`} />
-                <code className="font-mono font-semibold text-ink">{t.name}</code>
-                <code className="truncate font-mono text-mute">{JSON.stringify(t.args)}</code>
-                {t.ms !== undefined && <span className="ml-auto shrink-0 text-mute">{t.ms} ms</span>}
-              </div>
-              {t.summary && <div className={`pl-4 ${t.ok === false ? "text-chilli" : "text-mute"}`}>→ {t.summary}</div>}
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  );
 }
 
 type Recognition = { lang: string; interimResults: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void; start: () => void; stop: () => void };
@@ -153,7 +111,7 @@ export function Chat({ onCart, onOrder, onGuard, onPlanner }: Props) {
         busyRef.current = false;
         setBusy(false);
         if (speak && spoken && "speechSynthesis" in window) {
-          const utterance = new SpeechSynthesisUtterance(spoken.replace(/\*\*/g, "").replace(/[•⚠️]/g, ""));
+          const utterance = new SpeechSynthesisUtterance(spoken.replace(/\*\*/g, "").replace(/•/g, ""));
           utterance.lang = voiceLang;
           window.speechSynthesis.cancel();
           window.speechSynthesis.speak(utterance);
@@ -185,16 +143,18 @@ export function Chat({ onCart, onOrder, onGuard, onPlanner }: Props) {
   const quick = !busy && last?.role === "assistant" ? (last.options ?? []) : [];
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col rounded-3xl border border-line bg-card shadow-sm">
-      <div className="scroll-thin flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
+    <section className="card flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="scroll-thin flex-1 space-y-5 overflow-y-auto px-4 py-6 sm:px-6">
         {messages.length === 0 && (
-          <div className="mx-auto max-w-md pt-8 text-center">
-            <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-saffron-soft text-3xl">🧞</div>
-            <h2 className="text-xl font-semibold">What are you hungry for?</h2>
-            <p className="mt-1 text-sm text-mute">Say it the way you would to a friend, in English or Hinglish. I check every dish against your diet and allergies, and I never order until you say yes.</p>
-            <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <div className="mx-auto flex max-w-lg flex-col items-center pt-8 text-center sm:pt-14">
+            <Logo size={52} />
+            <h2 className="display mt-6 text-4xl sm:text-[2.75rem]">
+              What are you <em>hungry for?</em>
+            </h2>
+            <p className="mt-3 text-mute">Say it the way you would to a friend, in English or Hinglish. Every dish is checked against your diet and allergies, and nothing is ordered until you say yes.</p>
+            <div className="mt-7 flex flex-wrap justify-center gap-2">
               {[...starters, "My usual", "Kuch teekha khila do under 250"].map((s) => (
-                <button key={s} type="button" onClick={() => void send(s)} className="rounded-full border border-line bg-paper px-3 py-1.5 text-sm hover:border-saffron hover:text-saffron">
+                <button key={s} type="button" onClick={() => void send(s)} className="chip">
                   {s}
                 </button>
               ))}
@@ -203,42 +163,37 @@ export function Chat({ onCart, onOrder, onGuard, onPlanner }: Props) {
         )}
         {messages.map((m, i) =>
           m.role === "note" ? (
-            <div key={i} className="rise mx-auto w-fit max-w-full rounded-full bg-leaf-soft px-3 py-1 text-center text-xs text-leaf">{m.content}</div>
+            <div key={i} className="rise mx-auto flex w-fit max-w-full items-center gap-2 rounded-full border border-line bg-raised px-3 py-1 text-xs text-mute">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-ok" />
+              {m.content}
+            </div>
           ) : m.role === "user" ? (
-            <div key={i} className="rise ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-ink px-4 py-2 text-sm text-paper">{m.content}</div>
+            <div key={i} className="rise ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-raised px-4 py-2.5 ring-1 ring-line">
+              {m.content}
+            </div>
           ) : (
-            <div key={i} className="rise max-w-[92%]">
-              <Trace trace={m.trace ?? []} live={Boolean(m.streaming)} />
-              <div className="w-fit max-w-full rounded-2xl rounded-bl-md bg-paper px-4 py-2.5 text-sm leading-relaxed">
-                {m.content ? <Rich text={m.content} /> : <span className="blink text-mute">Genie is thinking…</span>}
+            <div key={i} className="rise flex max-w-[94%] gap-3">
+              <div className="mt-0.5 hidden shrink-0 sm:block">
+                <Logo size={24} />
               </div>
-              {m.preview && (
-                <div className="mt-2 w-full max-w-sm rounded-2xl border border-saffron/40 bg-saffron-soft p-3 text-sm">
-                  <div className="flex items-center justify-between font-semibold">
-                    <span>{m.preview.restaurant.name}</span>
-                    <span>{rupees(m.preview.total)}</span>
+              <div className="min-w-0 flex-1">
+                <Trace trace={m.trace ?? []} live={Boolean(m.streaming)} />
+                <div className="leading-relaxed">{m.content ? <Rich text={m.content} /> : <Thinking />}</div>
+                {m.preview && (
+                  <Receipt
+                    title={m.preview.restaurant.name}
+                    lines={m.preview.items.map((line) => ({ key: line.dish_id, label: `${line.quantity} × ${line.name}`, amount: line.line_total }))}
+                    total={m.preview.total}
+                    footnote={`About ${m.preview.eta_minutes} min · ${m.preview.delivery_address}`}
+                    warning={m.preview.requires_second_confirmation ? `Needs a second confirmation. ${m.preview.second_confirmation_reasons.join(" ")}` : undefined}
+                  />
+                )}
+                {m.stats && !m.streaming && (
+                  <div className="mt-2 font-mono text-[11px] text-dim">
+                    {m.stats.brain} · {m.stats.latency_ms} ms{m.stats.cost_usd > 0 ? ` · $${m.stats.cost_usd.toFixed(5)}` : ""}
                   </div>
-                  <ul className="mt-1 text-mute">
-                    {m.preview.items.map((l) => (
-                      <li key={l.dish_id} className="flex justify-between gap-3">
-                        <span>
-                          {l.quantity} × {l.name}
-                        </span>
-                        <span>{rupees(l.line_total)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-1 text-xs text-mute">
-                    ~{m.preview.eta_minutes} min · {m.preview.delivery_address}
-                  </div>
-                  {m.preview.requires_second_confirmation && <div className="mt-1 text-xs font-medium text-chilli">Needs a second confirmation: {m.preview.second_confirmation_reasons.join(" ")}</div>}
-                </div>
-              )}
-              {m.stats && !m.streaming && (
-                <div className="mt-1 pl-1 text-[11px] text-mute">
-                  {m.stats.brain} · {m.stats.latency_ms} ms{m.stats.cost_usd > 0 ? ` · $${m.stats.cost_usd.toFixed(5)}` : ""}
-                </div>
-              )}
+                )}
+              </div>
             </div>
           ),
         )}
@@ -246,9 +201,9 @@ export function Chat({ onCart, onOrder, onGuard, onPlanner }: Props) {
       </div>
 
       {quick.length > 0 && (
-        <div className="flex flex-wrap gap-2 border-t border-line px-4 py-2 sm:px-6">
+        <div className="flex flex-wrap gap-2 px-4 pb-3 sm:px-6">
           {quick.map((q, i) => (
-            <button key={q} type="button" onClick={() => void send(q)} className={`rounded-full px-3 py-1.5 text-sm ${i === 0 && /^yes/i.test(q) ? "bg-saffron font-semibold text-white hover:opacity-90" : "border border-line bg-paper hover:border-saffron"}`}>
+            <button key={q} type="button" onClick={() => void send(q)} className={i === 0 && /^yes/i.test(q) ? "btn btn-accent rounded-full" : "chip"}>
               {q}
             </button>
           ))}
@@ -260,25 +215,26 @@ export function Chat({ onCart, onOrder, onGuard, onPlanner }: Props) {
           e.preventDefault();
           void send(input);
         }}
-        className="flex items-center gap-2 border-t border-line p-3"
+        className="mx-3 flex items-center gap-1.5 rounded-2xl border border-line bg-raised p-1.5 transition-colors focus-within:border-line-strong sm:mx-5"
       >
-        <button type="button" onClick={toggleMic} title="Speak your order" aria-label="Speak your order" className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border ${listening ? "blink border-chilli bg-chilli-soft" : "border-line bg-paper hover:border-saffron"}`}>
-          🎙️
+        <button type="button" onClick={toggleMic} title="Speak your order" aria-label="Speak your order" aria-pressed={listening} className={`btn btn-icon shrink-0 ${listening ? "pulse bg-danger/15 text-danger" : "btn-quiet"}`}>
+          <Mic size={17} />
         </button>
-        <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={1000} placeholder={listening ? "Listening…" : "e.g. spicy veg dosa under ₹300 in 30 minutes"} className="h-10 min-w-0 flex-1 rounded-full border border-line bg-paper px-4 text-sm outline-none focus:border-saffron" />
-        <button type="submit" disabled={busy || !input.trim()} className="h-10 shrink-0 rounded-full bg-saffron px-5 text-sm font-semibold text-white disabled:opacity-40">
-          Send
+        <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={1000} aria-label="Message Genie" placeholder={listening ? "Listening…" : "Spicy veg dosa under ₹300, in 30 minutes"} className="h-10 min-w-0 flex-1 bg-transparent px-1 outline-none placeholder:text-dim" />
+        <button type="submit" disabled={busy || !input.trim()} aria-label="Send" title="Send" className="btn btn-icon btn-accent shrink-0">
+          <ArrowUp size={17} strokeWidth={2.5} />
         </button>
       </form>
-      <div className="flex flex-wrap items-center gap-3 px-4 pb-3 text-[11px] text-mute">
-        <label className="flex items-center gap-1">
-          <input type="checkbox" checked={speak} onChange={(e) => setSpeak(e.target.checked)} /> Read replies aloud
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5 text-xs text-dim sm:px-7">
+        <label className="flex cursor-pointer items-center gap-1.5 transition-colors hover:text-mute">
+          <input type="checkbox" checked={speak} onChange={(e) => setSpeak(e.target.checked)} className="accent-accent" />
+          <Volume2 size={13} /> Read replies aloud
         </label>
-        <button type="button" onClick={() => setVoiceLang(voiceLang === "en-IN" ? "hi-IN" : "en-IN")} className="underline">
-          Voice: {voiceLang === "en-IN" ? "English (India)" : "Hindi"}
+        <button type="button" onClick={() => setVoiceLang(voiceLang === "en-IN" ? "hi-IN" : "en-IN")} className="inline-flex items-center gap-1.5 transition-colors hover:text-mute">
+          <Languages size={13} /> Voice: {voiceLang === "en-IN" ? "English (India)" : "Hindi"}
         </button>
-        <button type="button" onClick={() => void load(true)} className="ml-auto underline">
-          New chat
+        <button type="button" onClick={() => void load(true)} className="ml-auto inline-flex items-center gap-1.5 transition-colors hover:text-mute">
+          <MessageSquarePlus size={13} /> New chat
         </button>
       </div>
     </section>

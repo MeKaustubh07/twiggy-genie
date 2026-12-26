@@ -22,7 +22,7 @@ export function phrases(lang: GenieState["lang"]) {
       const items = (d.items as Json[]).map((l) => `• ${l.quantity} × ${l.name} — ${rupees(l.line_total)}`).join("\n");
       const budget = d.budget as { limit: number | null; over_budget: boolean };
       const warn = d.requires_second_confirmation
-        ? `\n⚠️ ${budget.over_budget ? `This is over your ${rupees(budget.limit)} limit` : "This is above ₹2,000"}, so I will ask you to confirm twice.`
+        ? `\nPlease note: ${budget.over_budget ? `This is over your ${rupees(budget.limit)} limit` : "This is above ₹2,000"}, so I will ask you to confirm twice.`
         : "";
       return `**${(d.restaurant as Json).name}**\n${items}\n**Total ${rupees(d.total)}** · arrives in about ${d.eta_minutes} min · to ${d.delivery_address}${warn}\n\n${this.askConfirm}`;
     },

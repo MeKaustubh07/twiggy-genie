@@ -117,7 +117,7 @@ async function* order(ctx: BrainContext): AsyncGenerator<GenieEvent> {
     const top = hits[0];
     const dish = (top.matching_dishes as Json[])[0];
     const others = ctx.state.shown.filter((s) => s.dish_id !== dish.dish_id).slice(0, 2);
-    const lead = `Best match: **${dish.name}** from ${top.name} (★${top.rating}) — ${rupees(dish.price)}, spice ${dish.spice_level}/5.${hiddenNote}${
+    const lead = `Best match: **${dish.name}** from ${top.name} (rated ${top.rating}) — ${rupees(dish.price)}, spice ${dish.spice_level}/5.${hiddenNote}${
       others.length ? `\nAlso good: ${others.map((o) => `${o.name} ${rupees(o.price)} (${o.restaurant_name})`).join(" · ")}` : ""
     }`;
     return yield* addAndPreview(ctx, { dish_id: String(dish.dish_id), name: String(dish.name) }, quantity, lead);

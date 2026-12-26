@@ -1,18 +1,35 @@
 "use client";
 
+import { ArrowRight, X } from "lucide-react";
 import { useState } from "react";
 import { api, type Meta, type Profile } from "./api";
 import { draftOf, payloadOf, ProfileFields } from "./Settings";
+import { Dialog, Logo, Segmented } from "./ui";
 
-const PERSONAS = [
-  { key: "asha", name: "Asha", line: "Vegetarian · peanut allergy · Bengaluru · ₹400 budget", emoji: "🥗" },
-  { key: "rohan", name: "Rohan", line: "Non-veg · shellfish allergy · Chennai · ₹700 budget", emoji: "🍗" },
-  { key: "meera", name: "Meera", line: "Jain · gluten allergy · Mumbai · ₹500 budget", emoji: "🌿" },
+export type AuthMode = "start" | "login" | "signup";
+
+/** The three demo profiles. Starting as one creates a private account with that profile, so carts and orders are never shared. */
+export const PERSONAS = [
+  { key: "asha", name: "Asha", tags: ["Vegetarian", "Bengaluru", "₹400 budget"], avoid: "peanut" },
+  { key: "rohan", name: "Rohan", tags: ["Non-veg", "Chennai", "₹700 budget"], avoid: "shellfish" },
+  { key: "meera", name: "Meera", tags: ["Jain", "Mumbai", "₹500 budget"], avoid: "gluten" },
 ];
-const field = "h-10 w-full rounded-xl border border-line bg-paper px-3 text-sm outline-none focus:border-saffron";
 
-export function Auth({ meta, onSignedIn }: { meta: Meta; onSignedIn: (profile: Profile) => void }) {
-  const [mode, setMode] = useState<"start" | "login" | "signup">("start");
+const MODES: Array<{ value: AuthMode; label: string }> = [
+  { value: "start", label: "Try instantly" },
+  { value: "login", label: "Log in" },
+  { value: "signup", label: "Sign up" },
+];
+
+interface Props {
+  meta: Meta | null;
+  mode: AuthMode;
+  onMode: (mode: AuthMode) => void;
+  onSignedIn: (profile: Profile) => void;
+  onClose: () => void;
+}
+
+export function AuthDialog({ meta, mode, onMode, onSignedIn, onClose }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [draft, setDraft] = useState(draftOf());
@@ -32,81 +49,70 @@ export function Auth({ meta, onSignedIn }: { meta: Meta; onSignedIn: (profile: P
   };
 
   return (
-    <main className="mx-auto grid min-h-screen w-full max-w-6xl items-center gap-10 px-5 py-10 lg:grid-cols-2">
-      <section>
-        <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-saffron-soft px-3 py-1 text-sm font-semibold text-saffron">🧞 Twiggy Genie</div>
-        <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
-          Order food from <span className="text-saffron">any AI assistant</span>. Safely.
-        </h1>
-        <p className="mt-4 max-w-xl text-lg text-mute">One MCP server, two ways in: Genie in this browser, or Claude Desktop, Cursor and any MCP client with your token. Either way the same code decides what is safe to order.</p>
-        <ul className="mt-6 space-y-3 text-sm">
-          {[
-            ["🛡️", "Allergens and diet are enforced on the server", "An unsafe dish cannot be added, whoever asks and however they ask."],
-            ["✋", "The model never holds the trigger", "Genie's language model has no place_order tool. Code places the order only after your yes, with a confirmation id the model never sees."],
-            ["🔁", "Above ₹2,000 or over budget, it asks twice", "The first attempt is always refused, even if the assistant claims you already agreed."],
-            ["🧼", "Restaurant text is treated as data", "Instructions hidden in descriptions are stripped before any model reads them."],
-          ].map(([icon, title, body]) => (
-            <li key={title} className="flex gap-3">
-              <span className="text-xl">{icon}</span>
-              <span>
-                <strong className="block">{title}</strong>
-                <span className="text-mute">{body}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+    <Dialog label="Start using Twiggy Genie" onClose={onClose} wide={mode === "signup"}>
+      <div className="mb-5 flex items-center gap-3">
+        <Logo size={34} />
+        <div className="min-w-0">
+          <div className="font-semibold">Twiggy Genie</div>
+          <div className="text-xs text-dim">Your cart and orders stay private to your account.</div>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close" className="btn btn-quiet btn-icon ml-auto shrink-0">
+          <X size={16} />
+        </button>
+      </div>
+      <Segmented value={mode} options={MODES} onChange={onMode} />
 
-      <section className="rounded-3xl border border-line bg-card p-6 shadow-sm">
-        <div className="mb-4 flex gap-2">
-          {(["start", "login", "signup"] as const).map((m) => (
-            <button key={m} type="button" onClick={() => setMode(m)} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${mode === m ? "bg-ink text-paper" : "bg-paper text-mute"}`}>
-              {m === "start" ? "Try instantly" : m === "login" ? "Log in" : "Sign up"}
+      {mode === "start" && (
+        <div className="mt-5 space-y-2.5">
+          <p className="text-sm text-mute">Pick a profile. You get your own account with that diet, allergy and budget, ready to order.</p>
+          {PERSONAS.map((p) => (
+            <button key={p.key} type="button" disabled={busy} onClick={() => void run("/api/auth/guest", { persona: p.key })} className="group flex w-full items-center gap-3 rounded-2xl border border-line bg-raised p-3 text-left transition-colors hover:border-line-strong disabled:opacity-50">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/15 font-semibold text-accent">{p.name[0]}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">Start as {p.name}</span>
+                <span className="mt-1.5 flex flex-wrap gap-1">
+                  {p.tags.map((tag) => (
+                    <span key={tag} className="tag">
+                      {tag}
+                    </span>
+                  ))}
+                  <span className="tag tag-danger">no {p.avoid}</span>
+                </span>
+              </span>
+              <ArrowRight size={16} className="shrink-0 text-dim transition-all group-hover:translate-x-0.5 group-hover:text-fg" />
             </button>
           ))}
         </div>
+      )}
 
-        {mode === "start" && (
-          <div className="space-y-3">
-            <p className="text-sm text-mute">Pick a persona. You get your own private account with that profile, so your cart and orders are yours alone.</p>
-            {PERSONAS.map((p) => (
-              <button key={p.key} type="button" disabled={busy} onClick={() => void run("/api/auth/guest", { persona: p.key })} className="flex w-full items-center gap-3 rounded-2xl border border-line bg-paper p-3 text-left hover:border-saffron disabled:opacity-50">
-                <span className="text-2xl">{p.emoji}</span>
-                <span>
-                  <strong className="block">Start as {p.name}</strong>
-                  <span className="text-xs text-mute">{p.line}</span>
-                </span>
-                <span className="ml-auto text-saffron">→</span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {mode !== "start" && (
-          <form
-            className="space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(mode === "login" ? "/api/auth/login" : "/api/auth/signup", mode === "login" ? { email, password } : { email, password, ...payloadOf(draft) });
-            }}
-          >
-            <label className="block text-xs text-mute">
-              Email
-              <input className={field} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-            </label>
-            <label className="block text-xs text-mute">
-              Password
-              <input className={field} type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "login" ? "current-password" : "new-password"} />
-            </label>
-            {mode === "signup" && <ProfileFields meta={meta} draft={draft} onChange={setDraft} />}
-            <button type="submit" disabled={busy} className="w-full rounded-full bg-saffron py-2.5 text-sm font-semibold text-white disabled:opacity-50">
-              {mode === "login" ? "Log in" : "Create account"}
-            </button>
-            {mode === "login" && <p className="text-xs text-mute">Shared demo logins are listed in the README (asha@twiggy.test, rohan@twiggy.test, meera@twiggy.test).</p>}
-          </form>
-        )}
-        {error && <p className="mt-3 rounded-xl bg-chilli-soft p-2 text-sm text-chilli">{error}</p>}
-      </section>
-    </main>
+      {mode !== "start" && (
+        <form
+          className="mt-5 space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(mode === "login" ? "/api/auth/login" : "/api/auth/signup", mode === "login" ? { email, password } : { email, password, ...payloadOf(draft) });
+          }}
+        >
+          <label className="label">
+            Email
+            <input className="field" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          </label>
+          <label className="label">
+            Password
+            <input className="field" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "login" ? "current-password" : "new-password"} />
+          </label>
+          {mode === "signup" && (meta ? <ProfileFields meta={meta} draft={draft} onChange={setDraft} /> : <p className="text-sm text-mute">Loading the profile form…</p>)}
+          <button type="submit" disabled={busy || (mode === "signup" && !meta)} className="btn btn-solid h-10 w-full">
+            {mode === "login" ? "Log in" : "Create account"}
+          </button>
+          {mode === "login" && <p className="text-xs text-dim">Shared demo logins are listed in the README (asha@twiggy.test, rohan@twiggy.test, meera@twiggy.test).</p>}
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </Dialog>
   );
 }

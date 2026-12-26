@@ -192,7 +192,7 @@ src/mcp/             tool schemas, MCP server, argument normaliser
 src/genie/           gate, guarded executor, planners (model and rules), session, prompt
 src/evals/           eval harness
 src/app/             Next.js routes: /mcp, /api/*, the web page
-src/components/      chat, cart, tracker, settings
+src/components/      landing page, chat, cart, tracker, settings
 scripts/             eval runner, smoke check for a running server, migrate, seed
 tests/               Vitest suites (the embedded database by default, real Postgres on request)
 docs/                code walkthrough, eval transcripts (rules, model, the model's first run)
