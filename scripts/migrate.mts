@@ -10,13 +10,14 @@ import path from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
+import { strictTls } from "../src/db/client";
 
 if (!process.env.DATABASE_URL) {
   console.log("No DATABASE_URL set: nothing to migrate (the local PGlite database migrates itself).");
   process.exit(0);
 }
 const direct = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL.replace("-pooler.", ".");
-const pool = new pg.Pool({ connectionString: direct, max: 1 });
+const pool = new pg.Pool({ connectionString: strictTls(direct), max: 1 });
 await migrate(drizzle(pool), { migrationsFolder: path.join(process.cwd(), "drizzle") });
 await pool.end();
 console.log("Migrations applied.");

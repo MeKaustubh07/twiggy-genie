@@ -8,7 +8,7 @@ Order food from any AI assistant, over MCP.
 
 The one idea the whole build hangs on: **the model never holds the trigger.** Genie's language model is not given the `place_order` tool and never sees a confirmation id. Code places the order, and only when the user's plain yes directly answers the preview Genie showed in the turn just before.
 
-**Live:** _not deployed yet: link goes here_ · **MCP endpoint:** `<live-url>/mcp`
+**Live:** _not deployed yet: link goes here_ · **MCP endpoint:** `<live-url>/mcp` · **Code:** https://github.com/MeKaustubh07/twiggy-genie
 
 ---
 
@@ -72,13 +72,13 @@ DATABASE_URL=... npm run db:migrate && DATABASE_URL=... npm run db:seed
 
 ## Deploy
 
-Vercel + Neon Postgres. Set `DATABASE_URL` (Neon's pooled connection string) and at least one model key (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` or `OPENAI_API_KEY`) as environment variables, then deploy. The build runs `vercel-build`: migrations (over the direct connection), an idempotent seed, then `next build`. Without a model key Genie still works on its rule-based planner. Afterwards:
+Vercel + Neon Postgres. Set `DATABASE_URL` (Neon's pooled connection string) and at least one model key (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` or `OPENAI_API_KEY`) as environment variables, then deploy. The build runs `vercel-build`: migrations (over the direct connection), an idempotent seed, then `next build`. Without a model key Genie still works on its rule-based planner. `vercel.json` runs the functions in Sydney (`syd1`) because the database is in Neon's Sydney region: a tool call makes several queries, and they should not each cross an ocean. Change it if your database lives elsewhere. Afterwards:
 
 ```bash
 npm run smoke -- https://<live-url> --chat
 ```
 
-Everything in this README was run that way against a production build on PostgreSQL 18: the test suite (74 / 74), the build, and the smoke check (27 / 27).
+Everything in this README was run that way against a production build on PostgreSQL 18, locally and on the Neon database the live site uses: the test suite (74 / 74, local Postgres), the build, and the smoke check (27 / 27, both).
 
 ## Feature status
 

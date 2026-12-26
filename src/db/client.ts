@@ -28,6 +28,12 @@ export function resetDbForTests(): void {
   globalStore.__twiggyDb = undefined;
 }
 
+/**
+ * node-postgres verifies the server certificate in full for sslmode=require today, and warns that a
+ * later major version will weaken that. Asking for verify-full by name keeps the strict check.
+ */
+export const strictTls = (url: string) => url.replace(/([?&])sslmode=require\b/, "$1sslmode=verify-full");
+
 export function migrationsFolder(): string {
   return path.join(process.cwd(), "drizzle");
 }
@@ -38,7 +44,7 @@ async function connect(): Promise<Db> {
     const { drizzle } = await import("drizzle-orm/node-postgres");
     const { Pool } = await import("pg");
     // Small pool: serverless instances are many and short-lived; Neon's pooler does the fan-in.
-    const pool = new Pool({ connectionString: url, max: Number(process.env.PG_POOL_MAX ?? 5) });
+    const pool = new Pool({ connectionString: strictTls(url), max: Number(process.env.PG_POOL_MAX ?? 5) });
     return drizzle(pool, { schema }) as unknown as Db;
   }
 
